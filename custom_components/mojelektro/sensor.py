@@ -18,9 +18,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.entity import generate_entity_id
 from homeassistant.helpers.device_registry import DeviceEntryType
-from homeassistant.components.sensor import ENTITY_ID_FORMAT
 import os
 import json
 
@@ -30,6 +28,10 @@ import logging
 from datetime import timedelta
 
 _LOGGER = logging.getLogger(__name__)
+
+# Read once at import (executor thread), never inside the event loop.
+with open(os.path.join(os.path.dirname(__file__), "manifest.json"), encoding="utf-8") as _f:
+    VERSION = json.load(_f).get("version", "Unknown")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities):
@@ -78,10 +80,10 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
         # Store meter_id as an instance variable
         self.meter_id = meter_id
 
-        current_ids = hass.states.async_entity_ids()
-        entity_id = generate_entity_id( ENTITY_ID_FORMAT, f"{DOMAIN}_{measurement_name.lower()}", current_ids )
-
-        self._attr_unique_id = f"{meter_id}-{entity_id}"
+        # Must stay byte-identical to the ids v0.2.6 registered, or every entity
+        # (and its statistics) is orphaned. v0.2.6 derived it via
+        # generate_entity_id(), which only matched this by luck of no collision.
+        self._attr_unique_id = f"{meter_id}-sensor.{DOMAIN}_{measurement_name.lower()}"
         self._attr_name = f"Moj Elektro {measurement_name.replace('_', ' ')}"
         self.measurement_name = measurement_name
         self._last_known_state = None
@@ -89,13 +91,11 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
         if self.measurement_name.startswith('casovni_blok'):
             # For casovni_blok sensors
             self._attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
-            self._attr_unit_of_measurement = "kW"  # Direct string to avoid any confusion
             self._attr_device_class = SensorDeviceClass.POWER  # Use POWER device class for power sensors
             self._attr_icon = "mdi:flash"
         else:
             # For other sensors
             self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
-            self._attr_unit_of_measurement = "kWh"  # Direct string to avoid any confusion
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_state_class = SensorStateClass.TOTAL_INCREASING
             self._attr_icon = "mdi:transmission-tower"
@@ -108,13 +108,13 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
             "identifiers": {(DOMAIN, self.meter_id)},  # Use the stored meter_id
             "name": "Moj Elektro",
             "manufacturer": "Moj Elektro",
-            "model": {self.meter_id},  # Include meter_id in the model
-            "sw_version": self.get_version(),
+            "model": str(self.meter_id),  # was {self.meter_id}: a set, rejected since HA 2026.12
+            "sw_version": VERSION,
             "entry_type": DeviceEntryType.SERVICE,  # Use enum instead of string
         }
-        _LOGGER.debug(f"Setting up device info {self.meter_id} .")
+
     @property
-    def state(self):
+    def native_value(self):
         """Return the state of the sensor."""
         data = self.coordinator.data.get(self.measurement_name)
         if data is not None:
@@ -130,10 +130,3 @@ class MojElektroSensor(CoordinatorEntity, SensorEntity):
             return self._last_known_state
             
         return None
-
-    # Get the version from the manifest.json
-    def get_version(self):
-        manifest_path = os.path.join(os.path.dirname(__file__), 'manifest.json')
-        with open(manifest_path, 'r') as f:
-            manifest = json.load(f)
-        return manifest.get('version', 'Unknown')

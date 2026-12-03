@@ -2,7 +2,6 @@ from datetime import datetime, timedelta, date
 import json
 import aiohttp
 import logging
-from dateutil import parser
 
 from .const import SETUP_TAG_15_ARRAY, SETUP_TAG_ARRAY, READING_TYPE_ARRAY, SETUP_TAG_BLOCKS_ARRAY
 
@@ -40,7 +39,7 @@ class MojElektroApi:
         url = self.define_request(rType)
         headers = {"accept": "application/json", "X-API-TOKEN": self.token}
         try:
-            async with self.session.get(url, headers=headers) as response:
+            async with self.session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
                 if response.status == 200:
                     data = await response.json()
                     _LOGGER.debug(data)
@@ -419,7 +418,7 @@ class MojElektroApi:
         
         # Check if the date matches any public holiday
         if (date.month, date.day) in public_holidays:
-            print("hollyday")
+            _LOGGER.debug("public holiday: %s", date.date())
             return True
 
         return False
@@ -428,7 +427,7 @@ class MojElektroApi:
     def calculate_tariff(self, timestamp):
 
         
-        date = parser.parse(timestamp) - timedelta(minutes=15)
+        date = datetime.fromisoformat(timestamp) - timedelta(minutes=15)
 
         
         month = date.month

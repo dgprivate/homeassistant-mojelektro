@@ -1,3 +1,5 @@
+> **Fork of [frlequ/homeassistant-mojelektro](https://github.com/frlequ/homeassistant-mojelektro)** with fixes for Home Assistant 2026.12+ (see v0.2.7 release notes).
+
 [![hacs default](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz)
 [![GitHub issues](https://img.shields.io/github/issues/frlequ/homeassistant-mojelektro)](https://github.com/frlequ/homeassistant-mojelektro/issues) 
 ![GitHub User's stars](https://img.shields.io/github/stars/frlequ)

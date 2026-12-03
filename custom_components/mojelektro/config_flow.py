@@ -1,6 +1,5 @@
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .moj_elektro_api import MojElektroApi
 from .const import DOMAIN, CONF_TOKEN, CONF_METER_ID, CONF_DECIMAL  # Assuming you define CONF_DECIMAL in your .const module
